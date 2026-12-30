@@ -40,10 +40,17 @@ exposes three tools to an AI client:
   broken access-control (IDOR) flaw as a low-privilege user.
 - `read_result(result_id)` returns a stored result as JSON.
 
-Every tool enforces a host allowlist in code: by default only `localhost` and
-`127.0.0.1` are allowed, so the AI cannot reach anything outside the lab. The
-allowlist can be changed with `SECFLOW_ALLOWED_HOSTS`. The access-control tool
-reads the low-privilege user's session cookie from `KB_SID`.
+Every tool that makes a network request enforces a host allowlist in code: by
+default only `localhost` and `127.0.0.1` are allowed. The check runs on every
+redirect hop, not just the first URL, so an in-scope host cannot redirect the
+request to an off-scope one. `read_result` touches no network. The allowlist
+can be changed with `SECFLOW_ALLOWED_HOSTS`. The access-control tool reads the
+low-privilege user's session cookie from `KB_SID`.
+
+The only data that leaves the machine is the raw tool output (status codes,
+header names, cookie flags), which the analyze and evaluate steps send to the
+Anthropic API for interpretation. Target responses, cookies and the API key are
+never forwarded. Run with `--no-ai` to skip the model entirely.
 
 ## The lab
 
@@ -71,10 +78,13 @@ to accept or reject it. Every decision is logged to `findings_log.jsonl`, so the
 report contains only findings a human confirmed.
 
 ```
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 python -m workbench.run headers http://localhost:8080/
 python -m workbench.run access-control http://localhost:8080 --task 3
 ```
+
+At the review step, `accept`/`reject` are logged; `skip` (or anything else)
+prints "skipped, not recorded" and writes nothing to `findings_log.jsonl`.
 
 To try a tool without an API key, add `--no-ai`: it runs the tool and prints the
 findings, skipping the AI step. The scope guard allows only localhost by default,
@@ -107,6 +117,8 @@ python -m evaluation.evaluate
 ```
 
 Results, including where the model is wrong, go to `evaluation/results.md`.
+These are preliminary numbers from a small, fixed set of cases against one
+model: a method demonstration, not a general reliability benchmark.
 
 ## Tests
 

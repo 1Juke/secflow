@@ -1,8 +1,11 @@
 services:
   kanboard:
     image: kanboard/kanboard:v1.2.49
+    # Bind to loopback only. Docker publishes to 0.0.0.0 by default, which can
+    # bypass the host firewall and expose this deliberately vulnerable instance
+    # to the local network. The 127.0.0.1 prefix keeps it on localhost.
     ports:
-      - "8080:80"
+      - "127.0.0.1:8080:80"
     volumes:
       - kanboard_data:/var/www/app/data
       - kanboard_plugins:/var/www/app/plugins

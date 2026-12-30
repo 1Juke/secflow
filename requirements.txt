@@ -1,6 +1,7 @@
-mcp>=2.3,<3
-pydantic
-requests
-anthropic
-python-dotenv
-pytest
+# Runtime dependencies, pinned to the versions this project was tested with
+# (Python 3.13). Update deliberately; Dependabot proposes upgrades.
+mcp==2.4.1
+pydantic==2.14.4
+requests==2.34.2
+anthropic==2.25.0
+python-dotenv==1.2.5

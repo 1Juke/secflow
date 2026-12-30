@@ -1,7 +1,5 @@
-import requests
-
 from ..models import HeaderFinding
-from ..scope import check_scope
+from ..scope import scoped_get
 
 SECURITY_HEADERS = ["Content-Security-Policy", "X-Frame-Options", "X-Content-Type-Options"]
 LEAK_HEADERS = ["Server", "X-Powered-By"]
@@ -26,21 +24,20 @@ def missing_cookie_flags(cookie):
 
 
 def scan(url):
-    check_scope(url)
-    resp = requests.get(url, timeout=TIMEOUT)
+    final, responses = scoped_get(url, timeout=TIMEOUT)
     raw_cookies = []
-    for step in resp.history + [resp]:
+    for step in responses:
         raw_cookies.extend(step.raw.headers.getlist("Set-Cookie"))
     findings = []
-    for name in expected_headers(resp.url):
-        if name not in resp.headers:
+    for name in expected_headers(final.url):
+        if name not in final.headers:
             findings.append(HeaderFinding(type="MISSING", header=name))
     for name in LEAK_HEADERS:
-        if name in resp.headers:
-            findings.append(HeaderFinding(type="LEAK", header=name, detail=resp.headers[name]))
+        if name in final.headers:
+            findings.append(HeaderFinding(type="LEAK", header=name, detail=final.headers[name]))
     for cookie in raw_cookies:
         for flag in missing_cookie_flags(cookie):
             finding = HeaderFinding(type="WEAK", cookie=cookie_name(cookie), detail=f"missing {flag}")
             if finding not in findings:
                 findings.append(finding)
-    return resp.url, resp.status_code, findings
+    return final.url, final.status_code, findings

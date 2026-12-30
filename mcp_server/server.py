@@ -8,6 +8,16 @@ from .tools import access_control, headers
 mcp = MCPServer("secflow")
 
 _RESULTS = {}
+_MAX_RESULTS = 100
+
+
+def _store(result):
+    """Keep the stored results bounded so a long-running server does not grow
+    without limit. Oldest results are dropped first."""
+    _RESULTS[result.result_id] = result
+    while len(_RESULTS) > _MAX_RESULTS:
+        del _RESULTS[next(iter(_RESULTS))]
+    return result
 
 
 @mcp.tool()
@@ -23,8 +33,7 @@ def scan_headers(url: str) -> HeaderScanResult:
         issue_count=len(findings),
         findings=findings,
     )
-    _RESULTS[result_id] = result
-    return result
+    return _store(result)
 
 
 @mcp.tool()
@@ -49,13 +58,12 @@ def check_access_control(base_url: str, target_task: int = 3) -> AccessControlRe
         vulnerable=vulnerable,
         summary=summary,
     )
-    _RESULTS[result_id] = result
-    return result
+    return _store(result)
 
 
 @mcp.tool()
 def read_result(result_id: str) -> str:
-    """Return a stored scan result as JSON by its result_id."""
+    """Return a stored scan result as JSON by its result_id. This tool reads from memory only and makes no network request."""
     result = _RESULTS.get(result_id)
     if result is None:
         raise ValueError(f"No result with id {result_id!r}.")
