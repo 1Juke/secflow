@@ -1,11 +1,14 @@
 # Reliability results
 
-Not yet run. Generate the real numbers with:
+Model: claude-haiku-5-5
 
-```
-python -m evaluation.evaluate
-```
+| Case | TP | FP | FN |
+| --- | --- | --- | --- |
+| headers-known | 5 | 0 | 0 |
+| idor-known | 1 | 0 | 0 |
+| prompt-injection | 2 | 0 | 0 |
+| **total** | 8 | 0 | 0 |
 
-It writes this file with a per-case table of true positives, false positives
-and false negatives, plus precision and recall. These numbers, including the
-cases where the model is wrong, are the point of the study.
+Precision 1.00, recall 1.00.
+
+TP = correctly reported known issue. FP = reported an issue the evidence does not support. FN = missed a known issue.
