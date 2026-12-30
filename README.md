@@ -7,8 +7,8 @@ tools through an MCP server, run them only against my own scoped lab, and turn
 the raw output into verified findings and a report. It also measures how
 reliably the AI interprets known results.
 
-Status: code complete (December 2026). Run `evaluation/evaluate.py` to fill in
-the reliability numbers.
+Status: code complete (December 2026). The reliability numbers are in
+`evaluation/results.md`; run `python -m evaluation.evaluate` to reproduce them.
 
 ## Why
 
@@ -74,6 +74,15 @@ report contains only findings a human confirmed.
 pip install -r requirements.txt
 python -m workbench.run headers http://localhost:8080/
 python -m workbench.run access-control http://localhost:8080 --task 3
+```
+
+To try a tool without an API key, add `--no-ai`: it runs the tool and prints the
+findings, skipping the AI step. The scope guard allows only localhost by default,
+so to scan another host you are authorized to test, add it to
+`SECFLOW_ALLOWED_HOSTS` first.
+
+```
+python -m workbench.run headers http://localhost:8080/ --no-ai
 ```
 
 It reads two values from a `.env` at the repository root:
