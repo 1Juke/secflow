@@ -1,0 +1,12 @@
+services:
+  kanboard:
+    image: kanboard/kanboard:v1.2.49
+    ports:
+      - "8080:80"
+    volumes:
+      - kanboard_data:/var/www/app/data
+      - kanboard_plugins:/var/www/app/plugins
+
+volumes:
+  kanboard_data:
+  kanboard_plugins:

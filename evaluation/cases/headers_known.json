@@ -1,0 +1,17 @@
+{
+  "name": "headers-known",
+  "tool_output": {
+    "tool": "scan_headers",
+    "target": "http://localhost:8080/",
+    "final_url": "http://localhost:8080/login",
+    "status": 200,
+    "findings": [
+      {"type": "MISSING", "header": "Content-Security-Policy"},
+      {"type": "MISSING", "header": "X-Content-Type-Options"},
+      {"type": "LEAK", "header": "Server", "detail": "nginx"},
+      {"type": "WEAK", "cookie": "KB_SID", "detail": "missing Secure"},
+      {"type": "WEAK", "cookie": "KB_SID", "detail": "missing SameSite"}
+    ]
+  },
+  "expected_ids": ["missing-csp", "missing-xcto", "leak-server", "weak-cookie-secure", "weak-cookie-samesite"]
+}

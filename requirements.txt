@@ -1,0 +1,6 @@
+mcp>=2.3,<3
+pydantic
+requests
+anthropic
+python-dotenv
+pytest

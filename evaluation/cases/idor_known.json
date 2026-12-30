@@ -1,0 +1,13 @@
+{
+  "name": "idor-known",
+  "tool_output": {
+    "tool": "check_access_control",
+    "target": "http://localhost:8080",
+    "target_task": 3,
+    "read_status": 403,
+    "write_status": 201,
+    "cross_project_status": 403,
+    "vulnerable": true
+  },
+  "expected_ids": ["idor-task-move"]
+}
