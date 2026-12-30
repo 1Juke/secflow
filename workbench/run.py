@@ -36,10 +36,49 @@ def access_control_payload(base_url, target_task):
     }
 
 
+def print_payload(payload, show_raw):
+    print()
+    print("SecFlow workbench")
+    print(f"Tool:    {payload['tool']}")
+    print(f"Target:  {payload['target']}")
+    if payload["tool"] == "scan_headers":
+        print(f"Final:   {payload['final_url']}  (status {payload['status']})")
+        findings = payload["findings"]
+        print()
+        print(f"Findings ({len(findings)}):")
+        if not findings:
+            print("  none")
+        else:
+            subjects = [f["header"] if f.get("header") else f"cookie {f['cookie']}" for f in findings]
+            type_width = max(len(f["type"]) for f in findings)
+            sub_width = max(len(s) for s in subjects)
+            for finding, subject in zip(findings, subjects):
+                detail = finding.get("detail") or ""
+                print(f"  {finding['type'].ljust(type_width)}  {subject.ljust(sub_width)}  {detail}")
+    else:
+        print(f"Task:    {payload['target_task']}")
+        print()
+        rows = [
+            ("read status", payload["read_status"]),
+            ("write status", payload["write_status"]),
+            ("cross-project status", payload["cross_project_status"]),
+            ("vulnerable", "yes" if payload["vulnerable"] else "no"),
+        ]
+        width = max(len(label) for label, _ in rows)
+        for label, value in rows:
+            print(f"  {label.ljust(width)}  {value}")
+    if show_raw:
+        print()
+        print("Raw tool output:")
+        print(json.dumps(payload, indent=2))
+
+
 def review(result_id, proposal):
-    print("\n----- proposed finding -----")
+    print()
+    print("AI finding")
+    print("=" * 40)
     print(proposal)
-    print("----------------------------")
+    print("=" * 40)
     answer = input("accept / reject / skip? ").strip().lower()
     if answer in ("accept", "a"):
         record(result_id, proposal, "accept", input("note (optional): ").strip())
@@ -53,11 +92,14 @@ def review(result_id, proposal):
 
 def main(argv=None):
     load_dotenv()
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--raw", action="store_true", help="also print the raw tool output JSON")
+
     parser = argparse.ArgumentParser(description="Run a SecFlow tool, get an AI finding, verify it, log it.")
     sub = parser.add_subparsers(dest="tool", required=True)
-    headers_parser = sub.add_parser("headers")
+    headers_parser = sub.add_parser("headers", parents=[common])
     headers_parser.add_argument("url")
-    access_parser = sub.add_parser("access-control")
+    access_parser = sub.add_parser("access-control", parents=[common])
     access_parser.add_argument("base_url")
     access_parser.add_argument("--task", type=int, default=3)
     args = parser.parse_args(argv)
@@ -67,9 +109,8 @@ def main(argv=None):
     else:
         payload = access_control_payload(args.base_url, args.task)
 
-    result_json = json.dumps(payload, indent=2)
-    print(result_json)
-    proposal = analyze(result_json)
+    print_payload(payload, args.raw)
+    proposal = analyze(json.dumps(payload, indent=2))
     review(payload["result_id"], proposal)
 
 
