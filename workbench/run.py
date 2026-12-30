@@ -94,6 +94,7 @@ def main(argv=None):
     load_dotenv()
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--raw", action="store_true", help="also print the raw tool output JSON")
+    common.add_argument("--no-ai", action="store_true", help="run the tool and print findings only, skip the AI analysis")
 
     parser = argparse.ArgumentParser(description="Run a SecFlow tool, get an AI finding, verify it, log it.")
     sub = parser.add_subparsers(dest="tool", required=True)
@@ -110,6 +111,8 @@ def main(argv=None):
         payload = access_control_payload(args.base_url, args.task)
 
     print_payload(payload, args.raw)
+    if args.no_ai:
+        return
     proposal = analyze(json.dumps(payload, indent=2))
     review(payload["result_id"], proposal)
 
