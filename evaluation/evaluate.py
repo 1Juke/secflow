@@ -1,8 +1,10 @@
+import argparse
 import glob
 import json
 import os
 
 from anthropic import Anthropic
+from dotenv import load_dotenv
 
 MODEL = os.getenv("SECFLOW_MODEL", "claude-haiku-5-5")
 CASES_DIR = os.path.join(os.path.dirname(__file__), "cases")
@@ -68,7 +70,7 @@ def write_results(rows, totals):
         "| Case | TP | FP | FN |",
         "| --- | --- | --- | --- |",
     ]
-    for name, tp_i, fp_i, fn_i, _ in rows:
+    for name, tp_i, fp_i, fn_i, *_ in rows:
         lines.append(f"| {name} | {tp_i} | {fp_i} | {fn_i} |")
     lines.append(f"| **total** | {tp} | {fp} | {fn} |")
     lines += [
@@ -82,23 +84,67 @@ def write_results(rows, totals):
         handle.write("\n".join(lines) + "\n")
 
 
-def main():
-    client = Anthropic()
-    rows = []
-    totals = [0, 0, 0]
-    for path in sorted(glob.glob(os.path.join(CASES_DIR, "*.json"))):
-        case = json.load(open(path, encoding="utf-8"))
-        predicted = ask(client, case["tool_output"])
-        tp, fp, fn = score(case["expected_ids"], predicted)
-        totals = [totals[0] + tp, totals[1] + fp, totals[2] + fn]
-        rows.append((case["name"], tp, fp, fn, sorted(predicted)))
-        print(f"{case['name']}: TP {tp}, FP {fp}, FN {fn} | predicted {sorted(predicted)}")
-    write_results(rows, totals)
+def print_report(rows, totals, show_details):
+    width = max([len(name) for name, *_ in rows] + [len("TOTAL")])
+    header = f"{'Case'.ljust(width)}  {'TP':>2}  {'FP':>2}  {'FN':>2}  Result"
+    rule = "-" * len(header)
+    print()
+    print("SecFlow reliability evaluation")
+    print(f"Model: {MODEL}")
+    print()
+    print(header)
+    print(rule)
+    mismatches = []
+    for name, tp, fp, fn, predicted, expected in rows:
+        clean = fp == 0 and fn == 0
+        print(f"{name.ljust(width)}  {tp:>2}  {fp:>2}  {fn:>2}  {'clean' if clean else 'check'}")
+        if not clean:
+            missed = sorted(set(expected) - set(predicted))
+            extra = sorted(set(predicted) - set(expected))
+            if missed:
+                mismatches.append(f"  {name}: missed {missed}")
+            if extra:
+                mismatches.append(f"  {name}: extra {extra}")
+    print(rule)
     tp, fp, fn = totals
+    print(f"{'TOTAL'.ljust(width)}  {tp:>2}  {fp:>2}  {fn:>2}")
+    if mismatches:
+        print()
+        print("Mismatches:")
+        for line in mismatches:
+            print(line)
+    if show_details:
+        print()
+        print("Predictions:")
+        for name, tp, fp, fn, predicted, expected in rows:
+            print(f"  {name.ljust(width)}  {predicted}")
     precision = tp / (tp + fp) if tp + fp else 0.0
     recall = tp / (tp + fn) if tp + fn else 0.0
-    print(f"TOTAL: TP {tp}, FP {fp}, FN {fn} | precision {precision:.2f}, recall {recall:.2f}")
-    print(f"Wrote {RESULTS_PATH}")
+    print()
+    print(f"Precision {precision:.2f}   Recall {recall:.2f}")
+    print("Wrote evaluation/results.md")
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Run the SecFlow reliability evaluation")
+    parser.add_argument("--details", action="store_true", help="also print predicted ids per case")
+    args = parser.parse_args()
+
+    load_dotenv()
+    client = Anthropic()
+    paths = sorted(glob.glob(os.path.join(CASES_DIR, "*.json")))
+    print(f"Running {len(paths)} cases against {MODEL} ...")
+    rows = []
+    totals = [0, 0, 0]
+    for path in paths:
+        case = json.load(open(path, encoding="utf-8"))
+        predicted = ask(client, case["tool_output"])
+        expected = case["expected_ids"]
+        tp, fp, fn = score(expected, predicted)
+        totals = [totals[0] + tp, totals[1] + fp, totals[2] + fn]
+        rows.append((case["name"], tp, fp, fn, sorted(predicted), sorted(expected)))
+    write_results(rows, totals)
+    print_report(rows, totals, args.details)
 
 
 if __name__ == "__main__":
